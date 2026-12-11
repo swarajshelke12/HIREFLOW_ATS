@@ -21,6 +21,15 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ["400", "500", "600"],
 });
 
+function resolveSiteUrl(): URL {
+  const raw = process.env.NEXT_PUBLIC_SITE_URL || "https://hireflow.app";
+  try {
+    return new URL(raw);
+  } catch {
+    return new URL("https://hireflow.app");
+  }
+}
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -29,10 +38,29 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "HireFlow | Studio Candidate Application Portal",
+  metadataBase: resolveSiteUrl(),
+  title: {
+    default: "HireFlow | Studio Candidate Application Portal",
+    template: "%s | HireFlow",
+  },
   description: "Studio-minimal candidate intake portal and automated applicant tracking workflow.",
   keywords: ["ATS", "Candidate Portal", "HireFlow", "Recruitment", "Applicant Tracking"],
   authors: [{ name: "HireFlow Studio" }],
+  openGraph: {
+    type: "website",
+    title: "HireFlow | Studio Candidate Application Portal",
+    description: "Direct, distraction-free candidate intake built for craftspeople.",
+    siteName: "HireFlow",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "HireFlow | Studio Candidate Application Portal",
+    description: "Direct, distraction-free candidate intake built for craftspeople.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({
@@ -45,6 +73,12 @@ export default function RootLayout({
       <body
         className={`${plusJakartaSans.variable} ${inter.variable} ${jetbrainsMono.variable} antialiased bg-[#f4f4f5] text-[#111111]`}
       >
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#111111] focus:text-white focus:text-xs focus:font-medium"
+        >
+          Skip to main content
+        </a>
         {children}
         <Toaster
           position="bottom-right"
