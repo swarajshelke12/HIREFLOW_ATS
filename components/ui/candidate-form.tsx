@@ -249,7 +249,7 @@ export function CandidateForm({
           </div>
 
           <div className="flex gap-2">
-            <div className="relative w-32 sm:w-36 shrink-0">
+            <div className="relative w-28 min-[380px]:w-32 sm:w-36 shrink-0">
               <select
                 id="country-code"
                 aria-label="Country Code"
