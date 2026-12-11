@@ -40,15 +40,19 @@ export function getInitials(name?: string | null, fallbackEmail?: string | null)
   const normalized = (name ?? "").trim().replace(/\s+/g, " ");
   if (normalized) {
     const rawWords = normalized.split(" ").filter(Boolean);
-    const words = rawWords.filter((w) => !NAME_SUFFIXES.has(w.toLowerCase()));
-    const targetWords = words.length > 0 ? words : rawWords;
-
-    if (targetWords.length === 1) {
-      return firstReadableGrapheme(targetWords[0]) || "?";
+    const readableWords = rawWords.filter(
+      (w) => isLetterOrDigitGrapheme(w) && !NAME_SUFFIXES.has(w.toLowerCase()),
+    );
+    if (readableWords.length === 0) {
+      return firstGrapheme(rawWords[0] ?? "") || "?";
     }
 
-    const first = firstReadableGrapheme(targetWords[0]);
-    const last = firstReadableGrapheme(targetWords[targetWords.length - 1]);
+    if (readableWords.length === 1) {
+      return firstReadableGrapheme(readableWords[0]) || "?";
+    }
+
+    const first = firstReadableGrapheme(readableWords[0]);
+    const last = firstReadableGrapheme(readableWords[readableWords.length - 1]);
     return `${first}${last}` || "?";
   }
 
