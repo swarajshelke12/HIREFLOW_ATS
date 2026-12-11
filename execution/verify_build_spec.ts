@@ -13,6 +13,13 @@ const CRITICAL_FILES = [
   "app/layout.tsx",
   "app/globals.css",
   "app/page.tsx",
+  "app/error.tsx",
+  "app/not-found.tsx",
+  "app/robots.ts",
+  "app/sitemap.ts",
+  "app/api/apply/route.ts",
+  "app/api/health/route.ts",
+  "components/portal/candidate-portal.tsx",
   "components/ui/avatar.tsx",
   "components/ui/precision-rail.tsx",
   "components/ui/spline.tsx",
@@ -29,6 +36,7 @@ const CRITICAL_FILES = [
   "lib/utils.ts",
   "lib/format.ts",
   "lib/fixtures.ts",
+  "lib/validation.ts",
   "directives/candidate_intake.md",
   "directives/n8n_webhook_integration.md",
   "directives/spline_3d_assets.md",
@@ -38,6 +46,8 @@ const CRITICAL_FILES = [
   "execution/verify_build_spec.ts",
   "package.json",
   "tsconfig.json",
+  "next.config.ts",
+  "postcss.config.mjs",
   "workflows/HIREFLOW_ATS.json",
 ];
 
@@ -63,11 +73,12 @@ function verifyBuildSpec() {
     }
   }
 
-  if (missingFiles === 0) {
-    console.log("SUCCESS: All critical files are present on disk and documented in build.md!");
-  } else {
-    console.log(`Completed with ${missingFiles} warnings.`);
+  if (missingFiles > 0) {
+    console.error(`FAIL: Found ${missingFiles} missing or undocumented critical files.`);
+    process.exit(1);
   }
+
+  console.log("SUCCESS: All critical files are present on disk and documented in build.md!");
 }
 
 verifyBuildSpec();
