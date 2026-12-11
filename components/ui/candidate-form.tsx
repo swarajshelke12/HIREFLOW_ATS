@@ -1,27 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Send, Upload, FileText, X, AlertCircle, ShieldCheck, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import GlassmorphismButton from "@/components/ui/glassmorphism-button";
-import { CandidateDraft, CountryConfig, SubmissionReceipt } from "@/lib/types";
+import { CandidateDraft, SubmissionReceipt } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import {
+  COUNTRY_CONFIG,
+  validateEmail,
+  validatePhone,
+  validateResumeFileMeta,
+} from "@/lib/validation";
 
-export const COUNTRY_CONFIG: CountryConfig[] = [
-  { code: "+91", label: "IN (+91)", flag: "🇮🇳", maxLength: 10, placeholder: "98765 43210" },
-  { code: "+86", label: "CN (+86)", flag: "🇨🇳", maxLength: 11, placeholder: "139 1234 5678" },
-  { code: "+81", label: "JP (+81)", flag: "🇯🇵", maxLength: 10, placeholder: "90 1234 5678" },
-  { code: "+65", label: "SG (+65)", flag: "🇸🇬", maxLength: 8, placeholder: "8123 4567" },
-  { code: "+971", label: "UAE (+971)", flag: "🇦🇪", maxLength: 9, placeholder: "50 123 4567" },
-  { code: "+44", label: "UK (+44)", flag: "🇬🇧", maxLength: 10, placeholder: "7700 900077" },
-  { code: "+49", label: "DE (+49)", flag: "🇩🇪", maxLength: 11, placeholder: "151 23456789" },
-  { code: "+34", label: "ES (+34)", flag: "🇪🇸", maxLength: 9, placeholder: "612 345 678" },
-  { code: "+39", label: "IT (+39)", flag: "🇮🇹", maxLength: 10, placeholder: "312 345 6789" },
-  { code: "+31", label: "NL (+31)", flag: "🇳🇱", maxLength: 9, placeholder: "6 12345678" },
-];
-
-const MAX_PDF_SIZE = 5_000_000;
-const MAX_IMAGE_SIZE = 1_000_000;
+export { COUNTRY_CONFIG };
 
 interface CandidateFormProps {
   roleTitle?: string;
@@ -48,6 +40,7 @@ export function CandidateForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const activeCountry = COUNTRY_CONFIG.find((c) => c.code === countryCode) ?? COUNTRY_CONFIG[0];
 
@@ -59,27 +52,10 @@ export function CandidateForm({
   };
 
   const validateFile = (selectedFile: File): boolean => {
-    const isPDF = selectedFile.type === "application/pdf";
-    const isImage = selectedFile.type.startsWith("image/");
-
-    if (!isPDF && !isImage) {
-      const message = "Please upload a PDF document or image file (JPG/PNG).";
-      setError(message);
-      toast.error("Unsupported file format", { description: message });
-      return false;
-    }
-
-    if (isPDF && selectedFile.size > MAX_PDF_SIZE) {
-      const message = "PDF is too large (max 5MB).";
-      setError(message);
-      toast.error("File exceeds limit", { description: message });
-      return false;
-    }
-
-    if (isImage && selectedFile.size > MAX_IMAGE_SIZE) {
-      const message = "Image is too large (max 1MB).";
-      setError(message);
-      toast.error("File exceeds limit", { description: message });
+    const check = validateResumeFileMeta(selectedFile.type, selectedFile.size);
+    if (!check.ok) {
+      setError(check.error);
+      toast.error("File validation failed", { description: check.error });
       return false;
     }
 
@@ -89,25 +65,38 @@ export function CandidateForm({
     return true;
   };
 
+  const clearSelectedFile = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    setFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+    toast.info("Resume removed");
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setError("");
 
-    if (!name.trim()) {
-      const message = "Please enter your full name.";
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+
+    if (!trimmedName || trimmedName.length > 200) {
+      const message = "Please enter your full name (1–200 characters).";
       setError(message);
       toast.error(message);
       return;
     }
 
-    if (phone.length !== activeCountry.maxLength) {
+    if (!validatePhone(phone, activeCountry.code)) {
       const message = `Please enter a valid ${activeCountry.maxLength}-digit phone number for ${activeCountry.label}.`;
       setError(message);
       toast.error("Invalid phone number", { description: message });
       return;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (!validateEmail(trimmedEmail)) {
       const message = "Please enter a valid email address.";
       setError(message);
       toast.error(message);
@@ -126,46 +115,57 @@ export function CandidateForm({
 
     try {
       const formData = new FormData();
-      formData.append("name", name.trim());
-      formData.append("phone", `${countryCode} ${phone}`);
-      formData.append("email", email.trim());
+      formData.append("name", trimmedName);
+      formData.append("countryCode", activeCountry.code);
+      formData.append("phone", phone);
+      formData.append("email", trimmedEmail);
+      formData.append("roleTitle", roleTitle);
       formData.append("resume", file);
 
-      const webhookUrl =
-        process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL ||
-        "https://overtensely-polygynous-emilee.ngrok-free.dev/webhook-test/hireflow-apply";
-
-      const response = await fetch(webhookUrl, {
+      const response = await fetch("/api/apply", {
         method: "POST",
         body: formData,
+        signal: AbortSignal.timeout(20_000),
       });
 
-      if (!response.ok) {
-        throw new Error("Unable to submit application");
-      }
+      const payload = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        referenceId?: string;
+        roleTitle?: string;
+        submittedAt?: string;
+        error?: string;
+      } | null;
 
-      const randomSuffix = Math.random().toString(36).substring(2, 7).toUpperCase();
-      const referenceId = `HF-${randomSuffix}`;
+      if (!response.ok || !payload?.referenceId) {
+        throw new Error(payload?.error || "Service temporarily busy. Please try again in a moment.");
+      }
 
       toast.success("Application submitted", {
         id: toastId,
-        description: `Reference ${referenceId} confirmed.`,
+        description: `Reference ${payload.referenceId} confirmed.`,
       });
 
       onSuccess({
-        referenceId,
-        candidateName: name.trim(),
-        email: email.trim(),
-        phone: `${countryCode} ${phone}`,
-        roleTitle,
-        submittedAt: new Date().toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        }),
+        referenceId: payload.referenceId,
+        candidateName: trimmedName,
+        email: trimmedEmail,
+        phone: `${activeCountry.code} ${phone}`,
+        roleTitle: payload.roleTitle || roleTitle,
+        submittedAt:
+          payload.submittedAt ||
+          new Date().toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          }),
       });
-    } catch {
-      const message = "Service temporarily busy. Please try again in a moment.";
+    } catch (err) {
+      const isTimeout = err instanceof Error && err.name === "TimeoutError";
+      const message = isTimeout
+        ? "Request timed out. Please retry in a moment."
+        : err instanceof Error
+          ? err.message
+          : "Service temporarily busy. Please try again in a moment.";
       setError(message);
       toast.error("Submission failed", { id: toastId, description: message });
     } finally {
@@ -221,10 +221,13 @@ export function CandidateForm({
             type="text"
             dir="auto"
             required
+            maxLength={200}
             autoComplete="name"
             placeholder="Aleksandra Kowalczyk"
             value={name}
             onChange={(e) => setName(e.target.value)}
+            aria-invalid={Boolean(error && !name.trim())}
+            aria-describedby={error ? "form-error-alert" : undefined}
             className="w-full min-w-0 px-4 py-3 rounded-xl bg-[#f4f4f5]/60 border border-[rgba(17,17,17,0.09)] text-[#111111] placeholder:text-[#71717a] text-sm outline-none transition-[border-color,background-color,box-shadow] duration-150 hover:border-[rgba(17,17,17,0.2)] focus:bg-[#ffffff] focus:border-[#111111] focus:ring-2 focus:ring-[#111111]/10"
           />
         </div>
@@ -283,6 +286,8 @@ export function CandidateForm({
               maxLength={activeCountry.maxLength}
               value={phone}
               onChange={handlePhoneInput}
+              aria-invalid={Boolean(error && !validatePhone(phone, activeCountry.code))}
+              aria-describedby={error ? "form-error-alert" : undefined}
               className="flex-1 min-w-0 px-4 py-3 rounded-xl bg-[#f4f4f5]/60 border border-[rgba(17,17,17,0.09)] text-[#111111] placeholder:text-[#71717a] text-sm font-mono tabular-nums outline-none transition-[border-color,background-color,box-shadow] duration-150 hover:border-[rgba(17,17,17,0.2)] focus:bg-[#ffffff] focus:border-[#111111] focus:ring-2 focus:ring-[#111111]/10"
             />
           </div>
@@ -306,10 +311,13 @@ export function CandidateForm({
             name="email"
             type="email"
             required
+            maxLength={320}
             autoComplete="email"
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={Boolean(error && !validateEmail(email))}
+            aria-describedby={error ? "form-error-alert" : undefined}
             className="w-full min-w-0 px-4 py-3 rounded-xl bg-[#f4f4f5]/60 border border-[rgba(17,17,17,0.09)] text-[#111111] placeholder:text-[#71717a] text-sm outline-none transition-[border-color,background-color,box-shadow] duration-150 hover:border-[rgba(17,17,17,0.2)] focus:bg-[#ffffff] focus:border-[#111111] focus:ring-2 focus:ring-[#111111]/10"
           />
         </div>
@@ -349,9 +357,10 @@ export function CandidateForm({
             }}
           >
             <input
+              ref={fileInputRef}
               type="file"
               id="resume-upload"
-              accept=".pdf, application/pdf, image/jpeg, image/png"
+              accept=".pdf, application/pdf, image/jpeg, image/png, image/webp"
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
               onChange={(e) => {
                 if (e.target.files?.[0]) validateFile(e.target.files[0]);
@@ -388,11 +397,7 @@ export function CandidateForm({
                   </div>
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setFile(null);
-                      toast.info("Resume removed");
-                    }}
+                    onClick={clearSelectedFile}
                     aria-label="Remove file"
                     className="p-1.5 rounded-lg bg-[#ffffff] border border-[rgba(17,17,17,0.08)] hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-[#52525b] transition-colors z-30 shrink-0 cursor-pointer"
                   >
@@ -418,6 +423,7 @@ export function CandidateForm({
 
         {error && (
           <div
+            id="form-error-alert"
             role="alert"
             className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm flex items-start gap-2.5"
           >
