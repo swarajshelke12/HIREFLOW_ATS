@@ -1,16 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { 
-  Send, 
-  Upload, 
-  FileText, 
-  X, 
-  AlertCircle, 
-  ShieldCheck 
-} from "lucide-react";
+import { Send, Upload, FileText, X, AlertCircle, ShieldCheck, ChevronDown } from "lucide-react";
+import { toast } from "sonner";
 import GlassmorphismButton from "@/components/ui/glassmorphism-button";
-import { CountryConfig, SubmissionReceipt } from "@/lib/types";
+import { CandidateDraft, CountryConfig, SubmissionReceipt } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export const COUNTRY_CONFIG: CountryConfig[] = [
   { code: "+91", label: "IN (+91)", flag: "🇮🇳", maxLength: 10, placeholder: "98765 43210" },
@@ -29,15 +24,27 @@ const MAX_PDF_SIZE = 5_000_000;
 const MAX_IMAGE_SIZE = 1_000_000;
 
 interface CandidateFormProps {
+  roleTitle?: string;
+  draft?: CandidateDraft;
   onSuccess: (receipt: SubmissionReceipt) => void;
 }
 
-export function CandidateForm({ onSuccess }: CandidateFormProps) {
-  const [name, setName] = useState("");
-  const [countryCode, setCountryCode] = useState("+91");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [file, setFile] = useState<File | null>(null);
+export function CandidateForm({
+  roleTitle = "AI & Automation Specialist",
+  draft,
+  onSuccess,
+}: CandidateFormProps) {
+  const [name, setName] = useState(draft?.name ?? "");
+  const [countryCode, setCountryCode] = useState(draft?.countryCode ?? "+91");
+  const [phone, setPhone] = useState(draft?.phone ?? "");
+  const [email, setEmail] = useState(draft?.email ?? "");
+  const [file, setFile] = useState<File | null>(() => {
+    if (!draft?.sampleResumeName || typeof File === "undefined") return null;
+    const mockPayload = new Blob(["%PDF-1.4\n% HireFlow Worst-Case Specimen"], {
+      type: "application/pdf",
+    });
+    return new File([mockPayload], draft.sampleResumeName, { type: "application/pdf" });
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [dragActive, setDragActive] = useState(false);
@@ -56,22 +63,29 @@ export function CandidateForm({ onSuccess }: CandidateFormProps) {
     const isImage = selectedFile.type.startsWith("image/");
 
     if (!isPDF && !isImage) {
-      setError("Please upload a PDF document or image file (JPG/PNG).");
+      const message = "Please upload a PDF document or image file (JPG/PNG).";
+      setError(message);
+      toast.error("Unsupported file format", { description: message });
       return false;
     }
 
     if (isPDF && selectedFile.size > MAX_PDF_SIZE) {
-      setError("PDF is too large (max 5MB).");
+      const message = "PDF is too large (max 5MB).";
+      setError(message);
+      toast.error("File exceeds limit", { description: message });
       return false;
     }
 
     if (isImage && selectedFile.size > MAX_IMAGE_SIZE) {
-      setError("Image is too large (max 1MB).");
+      const message = "Image is too large (max 1MB).";
+      setError(message);
+      toast.error("File exceeds limit", { description: message });
       return false;
     }
 
     setError("");
     setFile(selectedFile);
+    toast.success("Resume attached", { description: selectedFile.name });
     return true;
   };
 
@@ -80,26 +94,35 @@ export function CandidateForm({ onSuccess }: CandidateFormProps) {
     setError("");
 
     if (!name.trim()) {
-      setError("Please enter your full name.");
+      const message = "Please enter your full name.";
+      setError(message);
+      toast.error(message);
       return;
     }
 
     if (phone.length !== activeCountry.maxLength) {
-      setError(`Please enter a valid ${activeCountry.maxLength}-digit phone number for ${activeCountry.label}.`);
+      const message = `Please enter a valid ${activeCountry.maxLength}-digit phone number for ${activeCountry.label}.`;
+      setError(message);
+      toast.error("Invalid phone number", { description: message });
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError("Please enter a valid email address.");
+      const message = "Please enter a valid email address.";
+      setError(message);
+      toast.error(message);
       return;
     }
 
     if (!file) {
-      setError("Please attach your resume.");
+      const message = "Please attach your resume.";
+      setError(message);
+      toast.error(message);
       return;
     }
 
     setLoading(true);
+    const toastId = toast.loading("Submitting application...");
 
     try {
       const formData = new FormData();
@@ -122,12 +145,19 @@ export function CandidateForm({ onSuccess }: CandidateFormProps) {
       }
 
       const randomSuffix = Math.random().toString(36).substring(2, 7).toUpperCase();
+      const referenceId = `HF-${randomSuffix}`;
+
+      toast.success("Application submitted", {
+        id: toastId,
+        description: `Reference ${referenceId} confirmed.`,
+      });
+
       onSuccess({
-        referenceId: `HF-${randomSuffix}`,
+        referenceId,
         candidateName: name.trim(),
         email: email.trim(),
         phone: `${countryCode} ${phone}`,
-        roleTitle: "AI & Automation Specialist",
+        roleTitle,
         submittedAt: new Date().toLocaleDateString("en-US", {
           month: "short",
           day: "numeric",
@@ -135,58 +165,91 @@ export function CandidateForm({ onSuccess }: CandidateFormProps) {
         }),
       });
     } catch {
-      setError("Service temporarily busy. Please try again in a moment.");
+      const message = "Service temporarily busy. Please try again in a moment.";
+      setError(message);
+      toast.error("Submission failed", { id: toastId, description: message });
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="w-full max-w-lg mx-auto rounded-3xl bg-black/60 backdrop-blur-2xl border border-white/10 p-6 sm:p-8 text-white shadow-2xl">
-      <div className="text-center space-y-1.5 mb-6">
-        <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/15 border border-blue-500/30 text-blue-400">
-          Job Application
-        </span>
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-          AI &amp; Automation Specialist
+    <section
+      aria-labelledby="intake-heading"
+      className="w-full max-w-xl mx-auto rounded-3xl bg-[#ffffff] border border-[rgba(17,17,17,0.07)] p-6 sm:p-8 text-[#111111] shadow-[0_24px_60px_-15px_rgba(17,17,17,0.07),0_1px_2px_rgba(17,17,17,0.04)]"
+    >
+      {/* Card Header */}
+      <div className="space-y-3 pb-6 mb-6 border-b border-[rgba(17,17,17,0.07)]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#f4f4f5] border border-[rgba(17,17,17,0.06)] font-mono text-[11px] font-medium text-[#111111] whitespace-nowrap shrink-0 tabular-nums">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#111111]" />
+            DIRECT APPLICATION
+          </span>
+          <span className="font-mono text-[11px] text-[#71717a] tabular-nums whitespace-nowrap shrink-0">
+            STEPS 01–04
+          </span>
+        </div>
+
+        <h1
+          id="intake-heading"
+          className="font-display text-2xl sm:text-[28px] font-bold tracking-[-0.032em] leading-[1.15] text-[#111111] [overflow-wrap:anywhere]"
+        >
+          {roleTitle}
         </h1>
-        <p className="text-gray-400 text-xs sm:text-sm">
-          Submit your application below. We review all submissions carefully.
+        <p className="text-sm text-[#52525b] leading-relaxed">
+          Complete the four sections below. Every submission is reviewed directly by the studio hiring lead.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Full Name */}
-        <div className="space-y-1">
-          <label htmlFor="candidate-name" className="text-xs font-semibold text-gray-300 uppercase tracking-wider ml-1">
-            Full Name
-          </label>
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+        {/* 01 · Full Name */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-[#f4f4f5] border border-[rgba(17,17,17,0.07)] font-mono text-[10px] font-semibold text-[#111111] tabular-nums shrink-0">
+              01
+            </span>
+            <label
+              htmlFor="candidate-name"
+              className="text-xs font-semibold uppercase tracking-[0.06em] text-[#52525b]"
+            >
+              Full Name
+            </label>
+          </div>
           <input
             id="candidate-name"
             name="name"
             type="text"
+            dir="auto"
             required
             autoComplete="name"
-            placeholder="John Doe"
+            placeholder="Aleksandra Kowalczyk"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full px-4 py-3 rounded-xl bg-black/50 border border-white/10 text-white placeholder:text-gray-500 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all hover:border-white/20"
+            className="w-full min-w-0 px-4 py-3 rounded-xl bg-[#f4f4f5]/60 border border-[rgba(17,17,17,0.09)] text-[#111111] placeholder:text-[#71717a] text-sm outline-none transition-[border-color,background-color,box-shadow] duration-150 hover:border-[rgba(17,17,17,0.2)] focus:bg-[#ffffff] focus:border-[#111111] focus:ring-2 focus:ring-[#111111]/10"
           />
         </div>
 
-        {/* Phone */}
-        <div className="space-y-1">
-          <div className="flex justify-between px-1">
-            <label htmlFor="candidate-phone" className="text-xs font-semibold text-gray-300 uppercase tracking-wider">
-              Phone Number
-            </label>
-            <span className="text-[11px] text-gray-500 font-mono">
+        {/* 02 · Phone */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-[#f4f4f5] border border-[rgba(17,17,17,0.07)] font-mono text-[10px] font-semibold text-[#111111] tabular-nums shrink-0">
+                02
+              </span>
+              <label
+                htmlFor="candidate-phone"
+                className="text-xs font-semibold uppercase tracking-[0.06em] text-[#52525b] truncate"
+              >
+                Phone Number
+              </label>
+            </div>
+            <span className="font-mono text-[11px] text-[#71717a] tabular-nums whitespace-nowrap shrink-0">
               {phone.length}/{activeCountry.maxLength} digits
             </span>
           </div>
 
           <div className="flex gap-2">
-            <div className="relative w-32 shrink-0">
+            <div className="relative w-32 sm:w-36 shrink-0">
               <select
                 id="country-code"
                 aria-label="Country Code"
@@ -195,19 +258,18 @@ export function CandidateForm({ onSuccess }: CandidateFormProps) {
                   setCountryCode(e.target.value);
                   setPhone("");
                 }}
-                className="w-full h-full appearance-none px-3 py-3 rounded-xl bg-black/50 border border-white/10 text-white text-sm outline-none cursor-pointer focus:ring-2 focus:ring-blue-500 hover:border-white/20 transition-all"
+                className="w-full h-full appearance-none pl-3 pr-8 py-3 rounded-xl bg-[#f4f4f5]/60 border border-[rgba(17,17,17,0.09)] text-[#111111] text-sm font-medium outline-none cursor-pointer transition-[border-color,background-color,box-shadow] duration-150 hover:border-[rgba(17,17,17,0.2)] focus:bg-[#ffffff] focus:border-[#111111] focus:ring-2 focus:ring-[#111111]/10"
               >
                 {COUNTRY_CONFIG.map((c) => (
-                  <option key={c.code} value={c.code} className="bg-zinc-950 text-white">
+                  <option key={c.code} value={c.code} className="bg-white text-[#111111]">
                     {c.flag ?? ""} {c.label}
                   </option>
                 ))}
               </select>
-              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-gray-400">
-                <svg className="fill-current h-4 w-4" viewBox="0 0 20 20">
-                  <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
-                </svg>
-              </div>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#52525b]"
+              />
             </div>
 
             <input
@@ -221,16 +283,24 @@ export function CandidateForm({ onSuccess }: CandidateFormProps) {
               maxLength={activeCountry.maxLength}
               value={phone}
               onChange={handlePhoneInput}
-              className="flex-1 min-w-0 px-4 py-3 rounded-xl bg-black/50 border border-white/10 text-white placeholder:text-gray-500 text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all hover:border-white/20"
+              className="flex-1 min-w-0 px-4 py-3 rounded-xl bg-[#f4f4f5]/60 border border-[rgba(17,17,17,0.09)] text-[#111111] placeholder:text-[#71717a] text-sm font-mono tabular-nums outline-none transition-[border-color,background-color,box-shadow] duration-150 hover:border-[rgba(17,17,17,0.2)] focus:bg-[#ffffff] focus:border-[#111111] focus:ring-2 focus:ring-[#111111]/10"
             />
           </div>
         </div>
 
-        {/* Email */}
-        <div className="space-y-1">
-          <label htmlFor="candidate-email" className="text-xs font-semibold text-gray-300 uppercase tracking-wider ml-1">
-            Email Address
-          </label>
+        {/* 03 · Email */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-[#f4f4f5] border border-[rgba(17,17,17,0.07)] font-mono text-[10px] font-semibold text-[#111111] tabular-nums shrink-0">
+              03
+            </span>
+            <label
+              htmlFor="candidate-email"
+              className="text-xs font-semibold uppercase tracking-[0.06em] text-[#52525b]"
+            >
+              Email Address
+            </label>
+          </div>
           <input
             id="candidate-email"
             name="email"
@@ -240,21 +310,38 @@ export function CandidateForm({ onSuccess }: CandidateFormProps) {
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-4 py-3 rounded-xl bg-black/50 border border-white/10 text-white placeholder:text-gray-500 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all hover:border-white/20"
+            className="w-full min-w-0 px-4 py-3 rounded-xl bg-[#f4f4f5]/60 border border-[rgba(17,17,17,0.09)] text-[#111111] placeholder:text-[#71717a] text-sm outline-none transition-[border-color,background-color,box-shadow] duration-150 hover:border-[rgba(17,17,17,0.2)] focus:bg-[#ffffff] focus:border-[#111111] focus:ring-2 focus:ring-[#111111]/10"
           />
         </div>
 
-        {/* Resume */}
-        <div className="space-y-1">
-          <label htmlFor="resume-upload" className="text-xs font-semibold text-gray-300 uppercase tracking-wider ml-1">
-            Resume (PDF or Image)
-          </label>
+        {/* 04 · Resume Upload */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-[#f4f4f5] border border-[rgba(17,17,17,0.07)] font-mono text-[10px] font-semibold text-[#111111] tabular-nums shrink-0">
+              04
+            </span>
+            <label
+              htmlFor="resume-upload"
+              className="text-xs font-semibold uppercase tracking-[0.06em] text-[#52525b]"
+            >
+              Resume (PDF or Image)
+            </label>
+          </div>
 
           <div
             className="relative group cursor-pointer"
-            onDragEnter={(e) => { e.preventDefault(); setDragActive(true); }}
-            onDragLeave={(e) => { e.preventDefault(); setDragActive(false); }}
-            onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
+            onDragEnter={(e) => {
+              e.preventDefault();
+              setDragActive(true);
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              setDragActive(false);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragActive(true);
+            }}
             onDrop={(e) => {
               e.preventDefault();
               setDragActive(false);
@@ -272,43 +359,57 @@ export function CandidateForm({ onSuccess }: CandidateFormProps) {
             />
 
             <div
-              className={`w-full p-5 rounded-2xl border-2 border-dashed transition-all duration-200 text-center ${
+              className={cn(
+                "w-full p-5 rounded-2xl border border-dashed transition-[border-color,background-color] duration-150",
                 dragActive
-                  ? "border-blue-500 bg-blue-500/10"
+                  ? "border-[#111111] bg-[#f4f4f5]"
                   : file
-                  ? "border-emerald-500/40 bg-emerald-500/5"
-                  : "border-white/10 bg-black/40 hover:border-white/25"
-              }`}
+                    ? "border-emerald-600/35 bg-emerald-50/60"
+                    : "border-[rgba(17,17,17,0.16)] bg-[#f4f4f5]/50 hover:border-[rgba(17,17,17,0.35)]",
+              )}
             >
               {file ? (
-                <div className="flex items-center justify-between px-2">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <FileText className="w-6 h-6 text-emerald-400 shrink-0" />
-                    <div className="text-left min-w-0">
-                      <p className="text-sm font-semibold text-white truncate max-w-[220px]">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <span className="w-9 h-9 rounded-xl bg-emerald-600/10 border border-emerald-600/20 flex items-center justify-center shrink-0">
+                      <FileText className="w-4 h-4 text-emerald-700" />
+                    </span>
+                    <div className="text-left min-w-0 flex-1">
+                      <p
+                        title={file.name}
+                        className="text-sm font-semibold text-[#111111] [overflow-wrap:anywhere] leading-snug"
+                      >
                         {file.name}
                       </p>
-                      <p className="text-xs text-gray-400 font-mono">
-                        {(file.size / (1024 * 1024)).toFixed(2)} MB
+                      <p className="text-xs text-[#52525b] font-mono tabular-nums mt-0.5">
+                        {Math.max(0.01, file.size / (1024 * 1024)).toFixed(2)} MB
                       </p>
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={(e) => { e.stopPropagation(); setFile(null); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFile(null);
+                      toast.info("Resume removed");
+                    }}
                     aria-label="Remove file"
-                    className="p-1 rounded-lg bg-white/10 hover:bg-red-500/20 hover:text-red-400 text-gray-400 transition-colors z-30"
+                    className="p-1.5 rounded-lg bg-[#ffffff] border border-[rgba(17,17,17,0.08)] hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-[#52525b] transition-colors z-30 shrink-0 cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
               ) : (
-                <div className="flex flex-col items-center gap-1.5 py-1">
-                  <Upload className="w-6 h-6 text-gray-400" />
-                  <p className="text-sm font-medium text-gray-300">
+                <div className="flex flex-col items-center gap-1.5 py-1 text-center">
+                  <span className="w-9 h-9 rounded-full bg-[#ffffff] border border-[rgba(17,17,17,0.08)] flex items-center justify-center shadow-xs mb-0.5">
+                    <Upload className="w-4 h-4 text-[#111111]" />
+                  </span>
+                  <p className="text-sm font-medium text-[#111111]">
                     {dragActive ? "Drop your resume here" : "Click to browse or drop your resume"}
                   </p>
-                  <p className="text-xs text-gray-500">PDF up to 5MB, JPG/PNG up to 1MB</p>
+                  <p className="font-mono text-[11px] text-[#71717a] tabular-nums">
+                    PDF max 5MB · JPG / PNG max 1MB
+                  </p>
                 </div>
               )}
             </div>
@@ -316,23 +417,21 @@ export function CandidateForm({ onSuccess }: CandidateFormProps) {
         </div>
 
         {error && (
-          <div role="alert" className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs sm:text-sm flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
+          <div
+            role="alert"
+            className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm flex items-start gap-2.5"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{error}</span>
           </div>
         )}
 
-        <div className="pt-2">
-          <GlassmorphismButton
-            type="submit"
-            disabled={loading}
-            shimmerColor="rgba(59,130,246,0.6)"
-            glowColor="rgba(59,130,246,0.35)"
-          >
+        <div className="pt-1">
+          <GlassmorphismButton type="submit" disabled={loading}>
             {loading ? (
               <span className="flex items-center gap-2">
                 <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                Submitting...
+                Submitting Application...
               </span>
             ) : (
               <span className="flex items-center gap-2">
@@ -343,11 +442,11 @@ export function CandidateForm({ onSuccess }: CandidateFormProps) {
           </GlassmorphismButton>
         </div>
 
-        <div className="flex items-center justify-center gap-1.5 text-[11px] text-gray-500 pt-1">
-          <ShieldCheck className="w-3.5 h-3.5 text-gray-400" />
-          <span>Your information is kept strictly confidential</span>
+        <div className="flex items-center justify-center gap-1.5 text-[11px] text-[#71717a] pt-1">
+          <ShieldCheck className="w-3.5 h-3.5 text-[#52525b] shrink-0" />
+          <span>Encrypted intake · Confidential candidate handling</span>
         </div>
       </form>
-    </div>
+    </section>
   );
 }

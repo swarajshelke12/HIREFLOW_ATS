@@ -1,33 +1,24 @@
 @import "tailwindcss";
 
-@keyframes rotate-gradient {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes borderBeamRotation {
-  0% {
-    transform: translate(-50%, -50%) rotate(0deg);
-  }
-  100% {
-    transform: translate(-50%, -50%) rotate(360deg);
-  }
-}
-
 :root {
-  --background: #07080d;
-  --foreground: #f4f4f5;
+  --background: #f4f4f5;
+  --surface: #ffffff;
+  --foreground: #111111;
+  --muted: #52525b;
+  --hairline: rgba(17, 17, 17, 0.07);
+  --footer-bg: #050505;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-muted: var(--muted);
+  --font-display: var(--font-jakarta-sans);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
 }
 
 body {
@@ -37,28 +28,57 @@ body {
   overflow-x: hidden;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Precision scrollbar */
+.font-display {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  letter-spacing: -0.032em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Studio precision scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #07080d;
+  background: #f4f4f5;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(17, 17, 17, 0.16);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(17, 17, 17, 0.28);
 }
 
 ::selection {
-  background: rgba(59, 130, 246, 0.35);
+  background: #111111;
   color: #ffffff;
+}
+
+/* Hover gating: prevent sticky hover on touch devices */
+@media (hover: hover) and (pointer: fine) {
+  .studio-hover-lift {
+    transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+  }
+  .studio-hover-lift:hover {
+    transform: translateY(-1px);
+  }
+}
+
+/* Reduced motion: keep gentle opacity/color cues, remove movement */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
 }

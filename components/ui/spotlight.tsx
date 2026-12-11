@@ -1,42 +1,40 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 
-/**
- * Props for the Spotlight background lighting element
- */
 type SpotlightProps = {
   className?: string;
   fill?: string;
 };
 
 /**
- * Animated SVG spotlight lighting effect for Hero sections
+ * Subtle studio ambient skylight wash for the light canvas.
  */
-export const Spotlight = ({ className, fill = "white" }: SpotlightProps) => {
+export const Spotlight = ({ className, fill = "#111111" }: SpotlightProps) => {
   return (
     <svg
+      aria-hidden="true"
       className={cn(
-        "animate-spotlight pointer-events-none absolute z-[1]  h-[169%] w-[138%] lg:w-[84%] opacity-0",
-        className
+        "pointer-events-none absolute z-0 h-[140%] w-[120%] lg:w-[80%] opacity-60",
+        className,
       )}
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 3787 2842"
       fill="none"
     >
-      <g filter="url(#filter)">
+      <g filter="url(#studio-skylight-blur)">
         <ellipse
           cx="1924.71"
           cy="273.501"
           rx="1924.71"
           ry="273.501"
           transform="matrix(-0.822377 -0.568943 -0.568943 0.822377 3631.88 2291.09)"
-          fill={fill || "white"}
-          fillOpacity="0.21"
-        ></ellipse>
+          fill={fill}
+          fillOpacity="0.035"
+        />
       </g>
       <defs>
         <filter
-          id="filter"
+          id="studio-skylight-blur"
           x="0.860352"
           y="0.838989"
           width="3785.16"
@@ -44,17 +42,9 @@ export const Spotlight = ({ className, fill = "white" }: SpotlightProps) => {
           filterUnits="userSpaceOnUse"
           colorInterpolationFilters="sRGB"
         >
-          <feFlood floodOpacity="0" result="BackgroundImageFix"></feFlood>
-          <feBlend
-            mode="normal"
-            in="SourceGraphic"
-            in2="BackgroundImageFix"
-            result="shape"
-          ></feBlend>
-          <feGaussianBlur
-            stdDeviation="151"
-            result="effect1_foregroundBlur_1065_8"
-          ></feGaussianBlur>
+          <feFlood floodOpacity="0" result="BackgroundImageFix" />
+          <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape" />
+          <feGaussianBlur stdDeviation="151" result="effect1_foregroundBlur" />
         </filter>
       </defs>
     </svg>
