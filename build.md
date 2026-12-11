@@ -64,8 +64,9 @@ HIREFLOW Root
 │   └── HIREFLOW_ATS.json              -> Master n8n workflow export (32 nodes) for resume intake & AI review
 │
 ├── .env.example                       -> Environment variable schema template
-├── next.config.ts                     -> Turbopack workspace root resolution & Next.js config
-├── tsconfig.json                      -> TypeScript paths (@/*) and compilation settings
+├── next.config.ts                     -> Turbopack root & outputFileTracingRoot pinning
+├── postcss.config.mjs                 -> Tailwind v4 PostCSS plugin anchored to project base
+├── tsconfig.json                      -> TypeScript paths (@/*), typeRoots, and compilation settings
 ├── package.json                       -> Project scripts and dependencies
 └── eslint.config.mjs                  -> Next.js 16 core web vitals and TypeScript lint configuration
 ```
@@ -127,3 +128,4 @@ HIREFLOW Root
 4. **Break-UI Stress Testing & Hardening:** Added dev-only `?data=demo|worst|empty` segmented toggle (`DevDataToggle`), grapheme-safe initials (`Intl.Segmenter`) and `onError` image fallback (`Avatar`), `Intl.PluralRules` counts (`formatCount`), and overflow protection (`min-w-0`, `[overflow-wrap:anywhere]`, `shrink-0`).
 5. **Unified Country Config:** `execution/validate_inputs.ts` reuses `COUNTRY_CONFIG` directly from `candidate-form.tsx`.
 6. **Master n8n Workflow Export:** `workflows/HIREFLOW_ATS.json` tracks the 32-node intake, dual OCR, Groq LLM evaluation, Google Drive/Sheets integration, and Gmail notification pipeline.
+7. **Workspace Root Pinning:** Anchored `next.config.ts` (`outputFileTracingRoot` + `turbopack.root`) and `postcss.config.mjs` (`@tailwindcss/postcss` `base`) to `HIREFLOW` and cleared stale `.next` cache so parent `C:\Users\aditi\package.json` cannot hijack Tailwind/Turbopack resolution.
